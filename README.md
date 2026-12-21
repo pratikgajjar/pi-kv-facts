@@ -2,7 +2,7 @@
 
 A [pi](https://pi.dev) extension that shows one short fact per turn on the working spinner, while the agent thinks.
 
-Why: you watch that spinner a lot. Across 5,255 pi prompts we measured in December 2026, the agent worked a median 27 s per prompt (p90: 7 minutes) over a median of 5 model calls. pi-kv-facts turns that wait into a number worth knowing, one per call.
+Why: you watch that spinner a lot. In 800 of the author's pi session logs from December 2026 (5,255 prompts, timed from each user message to the agent's last message), the agent worked a median 27 s per prompt (p90: 7 minutes) over a median of 5 model calls. pi-kv-facts turns that wait into a number worth knowing, one per call.
 
 ![the spinner line under a finished command](assets/spinner.png)
 
@@ -68,13 +68,13 @@ Preview what the spinner will show, without starting pi. From a clone, with a sc
 
 ```bash
 git clone https://github.com/pratikgajjar/pi-kv-facts && cd pi-kv-facts
-cp data/facts.db /tmp/facts.db
-sqlite3 /tmp/facts.db "INSERT INTO facts (prompt, answer, topic) VALUES ('Deploy to production', '6 min', 'team')"
+cp data/facts.db /tmp/kv-facts-demo.db
+sqlite3 /tmp/kv-facts-demo.db "INSERT INTO facts (prompt, answer, topic) VALUES ('Deploy to production', '6 min', 'team')"
 
-PI_KV_FACTS_DB=/tmp/facts.db node -e 'import("./src/index.ts").then(m => {
+PI_KV_FACTS_DB=/tmp/kv-facts-demo.db node -e 'import("./src/index.ts").then(m => {
   const f = m.open(); console.log(f.count, "facts fit")
   for (let i = 0; i < 3; i++) console.log(m.line(f.next())) })'
-PI_KV_FACTS_DB=/tmp/facts.db PI_KV_FACTS_TOPICS=team node -e 'import("./src/index.ts").then(m => console.log(m.line(m.open().next())))'
+PI_KV_FACTS_DB=/tmp/kv-facts-demo.db PI_KV_FACTS_TOPICS=team node -e 'import("./src/index.ts").then(m => console.log(m.line(m.open().next())))'
 ```
 
 Output (the first three lines are random, so yours will differ):
@@ -87,7 +87,7 @@ Sequential SSD write, no fsync · 2 µs, 3 GiB/s
 Deploy to production · 6 min
 ```
 
-pi shows the same lines, one per model call, in place of `Working`. Set `PI_KV_FACTS_DB=/tmp/facts.db` before starting pi to see them there.
+pi shows the same lines, one per model call, in place of `Working`. Set `PI_KV_FACTS_DB=/tmp/kv-facts-demo.db` before starting pi to see them there.
 
 ## Settings
 
@@ -144,7 +144,7 @@ npm run check   # typecheck and tests
 
 ## Release
 
-One command. The tag is the version of record; `package.json` carries a placeholder.
+One command. The tag is the version of record: the publish workflow sets `package.json` to the tag's version before it publishes.
 
 ```bash
 git tag v0.1.1 && git push origin v0.1.1
