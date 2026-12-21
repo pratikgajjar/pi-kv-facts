@@ -2,6 +2,8 @@
 
 A [pi](https://pi.dev) extension that shows one short fact per turn on the working spinner, while the agent thinks.
 
+Why: you watch that spinner a lot. Across 5,255 pi prompts we measured in December 2026, the agent worked a median 27 s per prompt (p90: 7 minutes) over a median of 5 model calls. pi-kv-facts turns that wait into a number worth knowing, one per call.
+
 ![the spinner line under a finished command](assets/spinner.png)
 
 A fact is a `(prompt, answer)` row in SQLite. The bundled database holds napkin math — latency, throughput, cloud cost, powers of two — but any facts work: your service SLOs, deploy times, API limits.
@@ -42,7 +44,8 @@ Copy the bundled database once, then insert into it:
 
 ```bash
 mkdir -p ~/.pi/kv-facts
-cp "$(npm root -g)/pi-kv-facts/data/facts.db" ~/.pi/kv-facts/facts.db
+curl -fsSL -o ~/.pi/kv-facts/facts.db \
+  https://raw.githubusercontent.com/pratikgajjar/pi-kv-facts/v0.1.0/data/facts.db
 
 sqlite3 ~/.pi/kv-facts/facts.db \
   "INSERT OR REPLACE INTO facts (prompt, answer, topic)
@@ -59,6 +62,33 @@ sqlite3 ~/.pi/kv-facts/facts.db \
 
 Keep each line short. A row is skipped when `prompt + answer + 3` is over the width budget, and blank answers never show.
 
+## Example
+
+Preview what the spinner will show, without starting pi. From a clone, with a scratch database that holds the bundled facts plus one of yours:
+
+```bash
+git clone https://github.com/pratikgajjar/pi-kv-facts && cd pi-kv-facts
+cp data/facts.db /tmp/facts.db
+sqlite3 /tmp/facts.db "INSERT INTO facts (prompt, answer, topic) VALUES ('Deploy to production', '6 min', 'team')"
+
+PI_KV_FACTS_DB=/tmp/facts.db node -e 'import("./src/index.ts").then(m => {
+  const f = m.open(); console.log(f.count, "facts fit")
+  for (let i = 0; i < 3; i++) console.log(m.line(f.next())) })'
+PI_KV_FACTS_DB=/tmp/facts.db PI_KV_FACTS_TOPICS=team node -e 'import("./src/index.ts").then(m => console.log(m.line(m.open().next())))'
+```
+
+Output (the first three lines are random, so yours will differ):
+
+```
+92 facts fit
+Zonal SSD, 1 GB/month · $0.20 — regional $0.35
+Between regions · 25 MiB/s — 1 MiB in 40 ms
+Sequential SSD write, no fsync · 2 µs, 3 GiB/s
+Deploy to production · 6 min
+```
+
+pi shows the same lines, one per model call, in place of `Working`. Set `PI_KV_FACTS_DB=/tmp/facts.db` before starting pi to see them there.
+
 ## Settings
 
 Environment variables, all optional.
@@ -73,7 +103,7 @@ Environment variables, all optional.
 
 ## How it picks
 
-Nothing is loaded into memory. Each turn runs one indexed query: a random rowid, then the first matching row at or after it. Rows that follow a gap in the rowids come up slightly more often, which no one can see on a spinner.
+Nothing is loaded into memory. At start, the extension counts the rows that fit the width and topic filters. Each turn then reads one row at a random offset among them, so every row that fits is equally likely. A random rowid would favor rows after a gap left by deletes, which is why it is not used.
 
 ## The bundled numbers
 
@@ -85,6 +115,25 @@ Nothing is loaded into memory. Each turn runs one indexed query: a random rowid,
 | `powers`, `availability`, `rules` | 23 | arithmetic from those rows |
 
 Numbers are rounded for memory, not for precision. Read the exponent, not the digits.
+
+## Compared with other spinner extensions
+
+| Package | Spinner text | Your own text |
+|---|---|---|
+| pi's default | `Working` | No |
+| [pi-working-vibe](https://www.npmjs.com/package/pi-working-vibe) | Themed phrases (mafia, pirate, ...) that change with the tool being called | Vibe files |
+| [pi-working-phrase](https://www.npmjs.com/package/pi-working-phrase) | Shuffled phrases with an animated shine | Appended phrases in a config file |
+| pi-kv-facts | One fact per model call, from 91 napkin-math numbers | Any SQLite table, filtered by topic |
+
+The others decorate the wait. pi-kv-facts is for people who want to learn numbers from it. If you want phrases or animation, use one of the others.
+
+## Limits
+
+- **Counted at start.** The extension counts the fitting rows when pi starts. Rows added while pi runs may not show until you restart it.
+- **One database.** The first database found wins; the bundled facts and yours are not merged. Copy the bundled file first, as above, to keep both.
+- **Short lines only.** Rows over the width budget (56 characters by default) never show.
+- **One fact per model call,** not on a timer. A long call shows one fact the whole time.
+- **Node 22.19 or later,** for the built-in `node:sqlite`.
 
 ## Develop
 
