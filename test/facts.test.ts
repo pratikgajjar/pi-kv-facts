@@ -4,7 +4,7 @@ import os from "node:os";
 import path from "node:path";
 import { DatabaseSync } from "node:sqlite";
 import { after, test } from "node:test";
-import { BUNDLED_DB, line, open, WIDTH } from "../src/index.ts";
+import spinner, { BUNDLED_DB, line, open, WIDTH } from "../src/index.ts";
 
 const dir = fs.mkdtempSync(path.join(os.tmpdir(), "kv-facts-"));
 after(() => fs.rmSync(dir, { recursive: true, force: true }));
@@ -94,7 +94,27 @@ test("the extension registers turn handlers and clears the line", async () => {
 	install({ on: (name: string, fn: never) => (handlers[name] = fn) } as never);
 
 	await handlers.turn_start?.({}, ctx);
-	await handlers.turn_end?.({}, ctx);
+	await handlers.agent_end?.({}, ctx);
 	assert.match(String(shown[0]), /·/);
 	assert.equal(shown[1], undefined);
+});
+
+test("a fact outlives quick turns, and goes when the agent is done", async (t) => {
+	t.mock.timers.enable({ apis: ["Date"], now: 1e12 });
+	const on: Record<string, (event: unknown, ctx: unknown) => Promise<void>> = {};
+	spinner({ on: (name: string, run: (typeof on)[string]) => (on[name] = run) } as never);
+	const shown: (string | undefined)[] = [];
+	const ctx = { ui: { setWorkingMessage: (text?: string) => shown.push(text) } };
+	const turn = async (ms: number) => {
+		await on.turn_start?.({}, ctx);
+		t.mock.timers.tick(ms);
+		await on.turn_end?.({}, ctx);
+	};
+	for (let i = 0; i < 4; i++) await turn(700);
+	assert.equal(shown.length, 1);
+	t.mock.timers.tick(20_000);
+	await turn(700);
+	assert.equal(shown.length, 2);
+	await on.agent_end?.({}, ctx);
+	assert.equal(shown.at(-1), undefined);
 });

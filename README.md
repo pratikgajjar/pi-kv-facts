@@ -1,8 +1,8 @@
 # pi-kv-facts
 
-A [pi](https://pi.dev) extension that shows one short fact per turn on the working spinner, while the agent thinks.
+A [pi](https://pi.dev) extension that shows short facts on the working spinner, while the agent thinks.
 
-Why: you watch that spinner a lot. In 800 of the author's pi session logs from December 2026 (5,255 prompts, timed from each user message to the agent's last message), the agent worked a median 27 s per prompt (p90: 7 minutes) over a median of 5 model calls. pi-kv-facts turns that wait into a number worth knowing, one per call.
+Why: you watch that spinner a lot. In 800 of the author's pi session logs from December 2026 (5,255 prompts, timed from each user message to the agent's last message), the agent worked a median 27 s per prompt (p90: 7 minutes) over a median of 5 model calls. pi-kv-facts turns that wait into numbers worth knowing.
 
 ![the spinner line under a finished command](assets/spinner.png)
 
@@ -87,7 +87,7 @@ Sequential SSD write, no fsync · 2 µs, 3 GiB/s
 Deploy to production · 6 min
 ```
 
-pi shows the same lines, one per model call, in place of `Working`. Set `PI_KV_FACTS_DB=/tmp/kv-facts-demo.db` before starting pi to see them there.
+pi shows the same lines in place of `Working`. Each model call brings a new one, once the last was up long enough to read: 2 seconds plus half a second a word. Set `PI_KV_FACTS_DB=/tmp/kv-facts-demo.db` before starting pi to see them there.
 
 ## Settings
 
@@ -103,7 +103,7 @@ Environment variables, all optional.
 
 ## How it picks
 
-Nothing is loaded into memory. At start, the extension counts the rows that fit the width and topic filters. Each turn then reads one row at a random offset among them, so every row that fits is equally likely. A random rowid would favor rows after a gap left by deletes, which is why it is not used.
+Nothing is loaded into memory. At start, the extension counts the rows that fit the width and topic filters. Each new fact is then one row at a random offset among them, so every row that fits is equally likely. A random rowid would favor rows after a gap left by deletes, which is why it is not used.
 
 ## The bundled numbers
 
